@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Watchlist</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg:       #0a0a0f;
+    --surface:  #111118;
+    --card:     #16161f;
+    --border:   #2a2a3a;
+    --accent:   #e8c547;
+    --accent2:  #ff6b6b;
+    --text:     #e8e8f0;
+    --muted:    #6b6b85;
+    --watched:  #3ddc84;
+    --radius:   10px;
+    --font-h:   'Bebas Neue', cursive;
+    --font-b:   'DM Sans', sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-b);
+    font-weight: 300;
+    min-height: 100vh;
+  }
+
+  /* noise overlay */
+  body::before {
+    content: '';
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+    opacity: .4;
+  }
+
+  /* ── Header ── */
+  header {
+    position: relative; z-index: 10;
+    border-bottom: 1px solid var(--border);
+    padding: 28px 40px 20px;
+    display: flex; align-items: flex-end; justify-content: space-between;
+    background: linear-gradient(180deg, #0d0d14 0%, transparent 100%);
+  }
+  .logo { line-height: 1; }
+  .logo h1 { font-family: var(--font-h); font-size: 3rem; letter-spacing: 4px; color: var(--accent); }
+  .logo p  { font-size: .75rem; letter-spacing: 3px; text-transform: uppercase; color: var(--muted); margin-top: 2px; }
+  .db-status { display: flex; align-items: center; gap: 8px; font-size: .75rem; color: var(--muted); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .dot.online { background: var(--watched); box-shadow: 0 0 8px var(--watched); }
+
+  /* ── Layout ── */
+  main { position: relative; z-index: 5; max-width: 1200px; margin: 0 auto; padding: 36px 40px; }
+
+  /* ── Toolbar ── */
+  .toolbar {
+    display: flex; gap: 12px; flex-wrap: wrap; align-items: center;
+    margin-bottom: 28px;
+  }
+  .search-wrap { flex: 1; min-width: 200px; position: relative; }
+  .search-wrap input {
+    width: 100%; background: var(--card); border: 1px solid var(--border);
+    color: var(--text); font-family: var(--font-b); font-size: .9rem;
+    padding: 10px 14px 10px 38px; border-radius: var(--radius); outline: none;
+    transition: border-color .2s;
+  }
+  .search-wrap input:focus { border-color: var(--accent); }
+  .search-icon {
+    position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+    color: var(--muted); pointer-events: none;
+  }
+  select {
+    background: var(--card); border: 1px solid var(--border);
+    color: var(--text); font-family: var(--font-b); font-size: .85rem;
+    padding: 10px 14px; border-radius: var(--radius); outline: none; cursor: pointer;
+  }
+  select:focus { border-color: var(--accent); }
+
+  /* ── Stats bar ── */
+  .stats {
+    display: flex; gap: 24px; margin-bottom: 28px;
+    padding: 16px 20px; background: var(--card);
+    border: 1px solid var(--border); border-radius: var(--radius);
+  }
+  .stat { text-align: center; }
+  .stat-val { font-family: var(--font-h); font-size: 1.8rem; color: var(--accent); letter-spacing: 2px; line-height: 1; }
+  .stat-lbl { font-size: .65rem; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); margin-top: 2px; }
+
+  /* ── Add button ── */
+  .btn-add {
+    background: var(--accent); color: #000; border: none; font-family: var(--font-h);
+    font-size: 1rem; letter-spacing: 2px; padding: 10px 22px;
+    border-radius: var(--radius); cursor: pointer; transition: opacity .2s, transform .15s;
+    white-space: nowrap;
+  }
+  .btn-add:hover { opacity: .85; transform: translateY(-1px); }
+
+  /* ── Grid ── */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+
+  /* ── Card ── */
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 20px;
+    display: flex; flex-direction: column; gap: 10px;
+    transition: border-color .2s, transform .2s;
+    animation: fadeUp .35s ease both;
+  }
+  .card:hover { border-color: #3a3a54; transform: translateY(-2px); }
+  .card.watched-card { border-left: 3px solid var(--watched); }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .card-title { font-family: var(--font-h); font-size: 1.25rem; letter-spacing: 1.5px; line-height: 1.2; flex: 1; }
+  .badge {
+    font-size: .65rem; letter-spacing: 1.5px; text-transform: uppercase;
+    padding: 3px 8px; border-radius: 4px; white-space: nowrap;
+    background: var(--surface); border: 1px solid var(--border); color: var(--muted);
+  }
+  .badge.genre { color: var(--accent); border-color: #3d3518; background: #1e1a0a; }
+
+  .card-notes { font-size: .8rem; color: var(--muted); line-height: 1.5; }
+
+  .card-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .watched-badge {
+    font-size: .65rem; letter-spacing: 1.5px; text-transform: uppercase;
+    padding: 3px 8px; border-radius: 4px;
+  }
+  .watched-badge.yes { background: #0c2e1c; color: var(--watched); border: 1px solid #1c5a38; }
+  .watched-badge.no  { background: #1e1214; color: #cc6666; border: 1px solid #5a2222; }
+
+  .stars { color: var(--accent); font-size: .8rem; }
+
+  .card-actions { display: flex; gap: 8px; margin-top: auto; padding-top: 8px; border-top: 1px solid var(--border); }
+  .btn {
+    flex: 1; padding: 7px; border-radius: 6px; border: 1px solid var(--border);
+    font-family: var(--font-b); font-size: .75rem; cursor: pointer;
+    background: transparent; color: var(--muted); transition: all .15s;
+    letter-spacing: .5px;
+  }
+  .btn:hover { background: var(--surface); color: var(--text); border-color: #4a4a6a; }
+  .btn.danger:hover { background: #2a0f0f; color: var(--accent2); border-color: var(--accent2); }
+  .btn.toggle:hover { background: #0c2010; color: var(--watched); border-color: var(--watched); }
+
+  /* ── Modal ── */
+  .overlay {
+    display: none; position: fixed; inset: 0; z-index: 100;
+    background: rgba(0,0,0,.75); backdrop-filter: blur(4px);
+    align-items: center; justify-content: center;
+  }
+  .overlay.open { display: flex; }
+  .modal {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 14px; padding: 32px; width: min(520px, 92vw);
+    animation: slideUp .25s ease;
+  }
+  @keyframes slideUp {
+    from { opacity:0; transform: translateY(24px) scale(.97); }
+    to   { opacity:1; transform: translateY(0) scale(1); }
+  }
+  .modal h2 { font-family: var(--font-h); font-size: 1.8rem; letter-spacing: 2px; margin-bottom: 24px; color: var(--accent); }
+  .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
+  .field label { font-size: .75rem; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); }
+  .field input, .field select, .field textarea {
+    background: var(--surface); border: 1px solid var(--border);
+    color: var(--text); font-family: var(--font-b); font-size: .9rem;
+    padding: 10px 12px; border-radius: var(--radius); outline: none;
+    transition: border-color .2s; resize: vertical;
+  }
+  .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--accent); }
+  .field .row { display: flex; align-items: center; gap: 10px; }
+  .field .row input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer; }
+  .modal-actions { display: flex; gap: 10px; margin-top: 24px; }
+  .btn-primary {
+    flex: 1; padding: 12px; background: var(--accent); color: #000;
+    font-family: var(--font-h); font-size: 1rem; letter-spacing: 2px;
+    border: none; border-radius: var(--radius); cursor: pointer; transition: opacity .2s;
+  }
+  .btn-primary:hover { opacity: .85; }
+  .btn-cancel {
+    padding: 12px 20px; background: transparent; color: var(--muted);
+    font-family: var(--font-b); font-size: .85rem; border: 1px solid var(--border);
+    border-radius: var(--radius); cursor: pointer; transition: all .15s;
+  }
+  .btn-cancel:hover { border-color: var(--text); color: var(--text); }
+
+  /* ── Empty state ── */
+  .empty {
+    text-align: center; padding: 80px 20px; color: var(--muted);
+  }
+  .empty .icon { font-size: 3rem; margin-bottom: 12px; }
+  .empty h3 { font-family: var(--font-h); font-size: 1.5rem; letter-spacing: 2px; color: #3a3a5a; }
+
+  /* ── Toast ── */
+  .toast {
+    position: fixed; bottom: 28px; right: 28px; z-index: 200;
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 12px 20px;
+    font-size: .85rem; display: flex; align-items: center; gap: 10px;
+    animation: fadeUp .3s ease; max-width: 320px;
+    box-shadow: 0 8px 32px rgba(0,0,0,.5);
+  }
+  .toast.success { border-color: var(--watched); }
+  .toast.error   { border-color: var(--accent2); }
+
+  @media (max-width: 600px) {
+    header { padding: 20px; flex-direction: column; align-items: flex-start; gap: 8px; }
+    main   { padding: 20px; }
+    .stats { gap: 12px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <h1>WATCHLIST</h1>
+    <p>Your personal cinema vault</p>
+  </div>
+  <div class="db-status">
+    <div class="dot" id="dbDot"></div>
+    <span id="dbLabel">Checking DB…</span>
+  </div>
+</header>
+
+<main>
+  <!-- Toolbar -->
+  <div class="toolbar">
+    <div class="search-wrap">
+      <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input type="text" id="searchInput" placeholder="Search movies…"/>
+    </div>
+    <select id="genreFilter"><option value="">All Genres</option></select>
+    <select id="watchedFilter">
+      <option value="">All</option>
+      <option value="false">Unwatched</option>
+      <option value="true">Watched</option>
+    </select>
+    <button class="btn-add" onclick="openModal()">+ Add Movie</button>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats">
+    <div class="stat"><div class="stat-val" id="statTotal">–</div><div class="stat-lbl">Total</div></div>
+    <div class="stat"><div class="stat-val" id="statWatched">–</div><div class="stat-lbl">Watched</div></div>
+    <div class="stat"><div class="stat-val" id="statUnwatched">–</div><div class="stat-lbl">Remaining</div></div>
+    <div class="stat"><div class="stat-val" id="statGenres">–</div><div class="stat-lbl">Genres</div></div>
+  </div>
+
+  <!-- Grid -->
+  <div class="grid" id="grid"></div>
+</main>
+
+<!-- Modal -->
+<div class="overlay" id="overlay" onclick="handleOverlayClick(event)">
+  <div class="modal">
+    <h2 id="modalTitle">ADD MOVIE</h2>
+    <input type="hidden" id="editId"/>
+
+    <div class="field">
+      <label>Title *</label>
+      <input type="text" id="fTitle" placeholder="e.g. The Matrix"/>
+    </div>
+    <div class="field">
+      <label>Genre *</label>
+      <select id="fGenre"></select>
+    </div>
+    <div class="field">
+      <label>Rating (1–10)</label>
+      <input type="number" id="fRating" min="1" max="10" placeholder="Optional"/>
+    </div>
+    <div class="field">
+      <label>Notes</label>
+      <textarea id="fNotes" rows="3" placeholder="Any thoughts…"></textarea>
+    </div>
+    <div class="field">
+      <label>Status</label>
+      <div class="row">
+        <input type="checkbox" id="fWatched"/>
+        <span style="font-size:.9rem;color:var(--muted)">Mark as watched</span>
+      </div>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn-primary" onclick="saveMovie()">SAVE</button>
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = '/api';
+let allMovies = [], genres = [];
+
+// ── Utility ──────────────────────────────────────────────
+const $ = id => document.getElementById(id);
+
+function toast(msg, type = 'success') {
+  const t = document.createElement('div');
+  t.className = `toast ${type}`;
+  t.innerHTML = `<span>${type === 'success' ? '✓' : '✗'}</span><span>${msg}</span>`;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 3000);
+}
+
+function stars(rating) {
+  if (!rating) return '';
+  const filled = Math.round(rating / 2);
+  return '★'.repeat(filled) + '☆'.repeat(5 - filled) + ` <span style="color:var(--muted);font-size:.75rem">${rating}/10</span>`;
+}
+
+// ── Init ─────────────────────────────────────────────────
+async function init() {
+  await Promise.all([checkHealth(), loadGenres()]);
+  await loadMovies();
+}
+
+async function checkHealth() {
+  try {
+    const r = await fetch(`${API}/health`);
+    const { data } = await r.json();
+    const ok = data?.db;
+    $('dbDot').classList.toggle('online', ok);
+    $('dbLabel').textContent = ok ? 'MySQL Connected' : 'DB Offline';
+  } catch { $('dbLabel').textContent = 'DB Unreachable'; }
+}
+
+async function loadGenres() {
+  const r = await fetch(`${API}/genres`);
+  const { data } = await r.json();
+  genres = data || [];
+
+  const gf = $('genreFilter');
+  const fg = $('fGenre');
+  genres.forEach(g => {
+    gf.insertAdjacentHTML('beforeend', `<option value="${g}">${g}</option>`);
+    fg.insertAdjacentHTML('beforeend', `<option value="${g}">${g}</option>`);
+  });
+}
+
+// ── Load & Render ─────────────────────────────────────────
+async function loadMovies() {
+  const search  = $('searchInput').value.trim();
+  const genre   = $('genreFilter').value;
+  const watched = $('watchedFilter').value;
+
+  const params = new URLSearchParams();
+  if (search)  params.set('q', search);
+  if (genre)   params.set('genre', genre);
+  if (watched !== '') params.set('watched', watched);
+
+  const r = await fetch(`${API}/movies?${params}`);
+  const { data } = await r.json();
+  allMovies = data || [];
+  renderGrid();
+  updateStats();
+}
+
+function renderGrid() {
+  const grid = $('grid');
+  if (!allMovies.length) {
+    grid.innerHTML = `<div class="empty" style="grid-column:1/-1">
+      <div class="icon">🎬</div>
+      <h3>No movies found</h3>
+      <p style="margin-top:8px;font-size:.85rem">Add something to watch!</p>
+    </div>`;
+    return;
+  }
+  grid.innerHTML = allMovies.map(m => `
+    <div class="card ${m.watched ? 'watched-card' : ''}" id="card-${m.id}">
+      <div class="card-top">
+        <div class="card-title">${escHtml(m.title)}</div>
+        <span class="badge genre">${escHtml(m.genre)}</span>
+      </div>
+      ${m.notes ? `<div class="card-notes">${escHtml(m.notes)}</div>` : ''}
+      <div class="card-meta">
+        <span class="watched-badge ${m.watched ? 'yes' : 'no'}">${m.watched ? '✓ Watched' : '○ Unwatched'}</span>
+        ${m.rating ? `<span class="stars">${stars(m.rating)}</span>` : ''}
+      </div>
+      <div class="card-actions">
+        <button class="btn toggle" onclick="toggleWatched(${m.id})">Toggle Watched</button>
+        <button class="btn" onclick="openEdit(${m.id})">Edit</button>
+        <button class="btn danger" onclick="deleteMovie(${m.id})">Delete</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function updateStats() {
+  const watched   = allMovies.filter(m => m.watched).length;
+  const genreSet  = new Set(allMovies.map(m => m.genre));
+  $('statTotal').textContent     = allMovies.length;
+  $('statWatched').textContent   = watched;
+  $('statUnwatched').textContent = allMovies.length - watched;
+  $('statGenres').textContent    = genreSet.size;
+}
+
+function escHtml(s) {
+  if (!s) return '';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ── Modal ─────────────────────────────────────────────────
+function openModal(movie = null) {
+  $('editId').value    = movie?.id || '';
+  $('fTitle').value    = movie?.title || '';
+  $('fRating').value   = movie?.rating || '';
+  $('fNotes').value    = movie?.notes || '';
+  $('fWatched').checked = movie?.watched || false;
+  $('fGenre').value    = movie?.genre || genres[0] || '';
+  $('modalTitle').textContent = movie ? 'EDIT MOVIE' : 'ADD MOVIE';
+  $('overlay').classList.add('open');
+  setTimeout(() => $('fTitle').focus(), 100);
+}
+
+function closeModal() { $('overlay').classList.remove('open'); }
+function handleOverlayClick(e) { if (e.target === $('overlay')) closeModal(); }
+
+function openEdit(id) {
+  const m = allMovies.find(x => x.id === id);
+  if (m) openModal(m);
+}
+
+async function saveMovie() {
+  const id      = $('editId').value;
+  const title   = $('fTitle').value.trim();
+  const genre   = $('fGenre').value;
+  const rating  = $('fRating').value ? parseInt($('fRating').value) : null;
+  const notes   = $('fNotes').value.trim();
+  const watched = $('fWatched').checked;
+
+  if (!title) { toast('Title is required', 'error'); return; }
+
+  const body = { title, genre, watched, rating, notes };
+  const url  = id ? `${API}/movies/${id}` : `${API}/movies`;
+  const method = id ? 'PUT' : 'POST';
+
+  const r = await fetch(url, {
+    method, headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+  const res = await r.json();
+  if (res.status === 'success') {
+    toast(id ? 'Movie updated!' : 'Movie added!');
+    closeModal();
+    loadMovies();
+  } else {
+    toast(res.message || 'Error saving', 'error');
+  }
+}
+
+// ── Actions ───────────────────────────────────────────────
+async function toggleWatched(id) {
+  const r = await fetch(`${API}/movies/${id}/watched`, { method: 'PATCH' });
+  const res = await r.json();
+  if (res.status === 'success') {
+    toast(`Marked as ${res.data.watched ? 'watched' : 'unwatched'}`);
+    loadMovies();
+  }
+}
+
+async function deleteMovie(id) {
+  if (!confirm('Delete this movie?')) return;
+  const r = await fetch(`${API}/movies/${id}`, { method: 'DELETE' });
+  const res = await r.json();
+  if (res.status === 'success') { toast('Movie deleted'); loadMovies(); }
+  else toast(res.message, 'error');
+}
+
+// ── Live filters ──────────────────────────────────────────
+let debounce;
+$('searchInput').addEventListener('input', () => {
+  clearTimeout(debounce);
+  debounce = setTimeout(loadMovies, 300);
+});
+$('genreFilter').addEventListener('change', loadMovies);
+$('watchedFilter').addEventListener('change', loadMovies);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+
+init();
+</script>
+</body>
+</html>
